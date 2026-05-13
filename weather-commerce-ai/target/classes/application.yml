@@ -1,0 +1,137 @@
+# ============================================================
+# application.yml  —  Spring Boot 3.5.14
+# 기본 프로파일: local (localhost 에서 Docker 서비스에 연결)
+# ============================================================
+
+# ── Mock 날씨 설정 ────────────────────────────────────────
+app:
+  mock-weather:
+    enabled: true                   # false 로 끄면 스케줄 정지
+    auto-seed-on-startup: true      # 앱 시작 시 데이터 없으면 자동 시딩
+    seed-days: 7                    # 히스토리 데이터 일수
+    #schedule: "0 0 * * * *"        # 매시간 정각 자동 생성
+    schedule: "0 */5 * * * *"   # 5분마다 (빠른 테스트 시 사용)
+
+spring:
+  profiles:
+    active: local
+
+  application:
+    name: weather-commerce-ai
+
+  # ── JPA ──────────────────────────────────────────────────
+  jpa:
+    hibernate:
+      ddl-auto: none          # 스키마는 SQL로 생성됨
+    show-sql: false
+    open-in-view: false       # Spring Boot 3.5 기본값 false (명시적으로 설정)
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: public
+
+  # ── Spring Batch ─────────────────────────────────────────
+  batch:
+    jdbc:
+      initialize-schema: always   # Batch 메타 테이블 자동 생성
+    job:
+      enabled: false              # 시작 시 자동 실행 방지
+
+  # ── HTTP 클라이언트 (RestClient 설정) ───────────────────
+  # Spring Boot 3.4.2+ 부터 기본값이 JdkClientHttpRequestFactory로 변경됨
+  # httpclient5 가 classpath에 있으므로 Apache 구현이 자동 선택됨 (pom.xml 참고)
+  # 명시적으로 apache 지정하여 의도를 명확히 함
+#  http:
+#    client:
+#      factory: apache
+
+  # ── Spring AI — Ollama ───────────────────────────────────
+  ai:
+    ollama:
+      chat:
+        model: llama3.2
+        options:
+          temperature: 0.7
+          num-predict: 1024       # 최대 응답 토큰 수
+      embedding:
+        model: nomic-embed-text
+    # ── PgVector Store ───────────────────────────────────
+    vectorstore:
+      pgvector:
+        index-type: hnsw
+        distance-type: cosine_distance
+        dimensions: 768           # nomic-embed-text 차원 수
+        initialize-schema: true   # vector_store 테이블 자동 생성
+
+# ── 앱 서버 포트 (8080 Airflow, 8088 Superset 충돌 방지) ──
+server:
+  port: 8090
+
+# ── Actuator ─────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+# ── 로깅 ─────────────────────────────────────────────────
+logging:
+  level:
+    com.mds.weather: DEBUG
+    org.springframework.ai: DEBUG
+    org.springframework.batch: DEBUG
+
+# ── OpenWeatherMap API ────────────────────────────────────
+# https://openweathermap.org/api 에서 무료 API 키 발급
+# Free 플랜: 60 calls/min, 1,000,000 calls/month
+# [수정] 이전 버전에서 docker 프로파일 블록 안에 잘못 위치 → 루트로 이동
+weather:
+  api:
+    key: 7118920bc8381873d0ac2440487ad9b9
+    base-url: https://api.openweathermap.org/data/2.5
+    cities:                   # 수집 대상 도시 (OpenWeatherMap 영문 도시명)
+      - Seoul
+      - Busan
+      - Incheon
+      - Daegu
+
+---
+# ══════════════════════════════════════════════════════════
+# 로컬 개발 프로파일 (Docker 서비스에 localhost로 접속)
+# ══════════════════════════════════════════════════════════
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/airflow
+    username: airflow
+    password: airflow
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 30000
+
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+
+---
+# ══════════════════════════════════════════════════════════
+# Docker 내부 프로파일 (컨테이너명으로 접속)
+# ══════════════════════════════════════════════════════════
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+  datasource:
+    url: jdbc:postgresql://mds_postgres:5432/airflow
+    username: airflow
+    password: airflow
+    driver-class-name: org.postgresql.Driver
+
+  ai:
+    ollama:
+      base-url: http://mds_ollama:11434
