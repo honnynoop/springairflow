@@ -1,0 +1,77 @@
+# ============================================================
+# docker-compose.ollama.yml
+# 기존 MDS 스택에 Ollama를 추가하는 Override 파일
+#
+# 실행 방법:
+#   docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d
+#
+# 또는 기존 compose에 아래 services/volumes 블록만 복사해도 됨
+# ============================================================
+
+services:
+
+  # ── Ollama LLM 서버 (포트 11434) ──────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: mds_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama   # 모델 저장 (영구 보존)
+    environment:
+      - OLLAMA_KEEP_ALIVE=24h       # 모델 24시간 메모리 유지
+      - OLLAMA_NUM_PARALLEL=2       # 동시 요청 처리 수
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/api/tags || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+    # ── GPU 지원 (NVIDIA GPU 있을 때만 주석 해제) ──────────
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # ── 모델 자동 다운로드 (최초 1회 실행 후 종료) ────────────
+  ollama-model-init:
+    image: ollama/ollama:latest
+    container_name: mds_ollama_init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        echo "=================================================="
+        echo "  Ollama 모델 다운로드 시작"
+        echo "=================================================="
+
+        echo ""
+        echo "[1/2] llama3.2 (채팅 모델, 약 2.0GB) 다운로드 중..."
+        ollama pull llama3.2
+        echo "  → llama3.2 완료 ✓"
+
+        echo ""
+        echo "[2/2] nomic-embed-text (임베딩 모델, 약 274MB) 다운로드 중..."
+        ollama pull nomic-embed-text
+        echo "  → nomic-embed-text 완료 ✓"
+
+        echo ""
+        echo "=== 설치된 모델 목록 ==="
+        ollama list
+        echo ""
+        echo "✅ 모든 모델 준비 완료!"
+        echo "   Spring Boot 앱을 시작해도 됩니다."
+    restart: "no"
+
+volumes:
+  ollama_data:      # 모델 데이터 영구 저장

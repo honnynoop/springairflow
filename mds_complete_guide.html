@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MDS 완전 실습 가이드 | Airflow + dbt + Superset</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Pretendard:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #ffffff;
+  --surface:  #f6f8fa;
+  --surface2: #eaeef2;
+  --border:   #d0d7de;
+  --border2:  #e8ecf0;
+  --text:     #1f2328;
+  --muted:    #636c76;
+  --blue:     #0969da;
+  --blue-bg:  #ddf4ff;
+  --blue-bd:  #54aeff;
+  --green:    #1a7f37;
+  --green-bg: #dafbe1;
+  --green-bd: #4ac26b;
+  --orange:   #9a6700;
+  --orange-bg:#fff8c5;
+  --orange-bd:#d4a72c;
+  --red:      #d1242f;
+  --red-bg:   #ffebe9;
+  --red-bd:   #ff8182;
+  --purple:   #6639ba;
+  --purple-bg:#fbefff;
+  --purple-bd:#c297ff;
+  --teal:     #0969da;
+  --code-bg:  #f6f8fa;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Pretendard', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+}
+
+/* ── LAYOUT ── */
+.layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 270px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: sticky; top: 0;
+  height: 100vh; overflow-y: auto;
+}
+.sidebar-top {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.sidebar-top h2 {
+  font-size: 13px; font-weight: 800;
+  color: var(--text); line-height: 1.4;
+}
+.sidebar-top p { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.env-pills {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-top: 10px;
+}
+.env-pill {
+  font-size: 10px; font-weight: 600;
+  padding: 2px 8px; border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg); color: var(--muted);
+}
+.env-pill.on { background: var(--green-bg); color: var(--green); border-color: var(--green-bd); }
+
+.nav-group { padding: 12px 8px 4px; }
+.nav-group-label {
+  font-size: 10px; font-weight: 700; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--muted);
+  padding: 0 8px; margin-bottom: 2px;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 6px 8px; border-radius: 6px;
+  font-size: 12.5px; color: var(--muted);
+  background: none; border: none; cursor: pointer;
+  text-align: left; transition: all .15s;
+}
+.nav-btn:hover { background: var(--surface2); color: var(--text); }
+.nav-btn.active { background: #ddf4ff; color: var(--blue); font-weight: 600; }
+.nav-btn .ico { font-size: 13px; width: 16px; text-align: center; }
+.nav-btn .num {
+  margin-left: auto; background: var(--surface2);
+  border-radius: 8px; padding: 1px 5px;
+  font-size: 10px; color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.main { flex: 1; overflow-x: hidden; }
+
+/* ── HERO ── */
+.hero {
+  background: linear-gradient(135deg, #f0f6ff 0%, #fafbff 60%, #f0fff4 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 48px 56px 40px;
+}
+.hero-breadcrumb {
+  font-size: 12px; color: var(--muted); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.hero-breadcrumb span { color: var(--border); }
+.hero h1 {
+  font-size: 32px; font-weight: 900; letter-spacing: -.8px;
+  color: var(--text); line-height: 1.2; margin-bottom: 10px;
+}
+.hero h1 em { font-style: normal; color: var(--blue); }
+.hero p { font-size: 14.5px; color: var(--muted); max-width: 580px; line-height: 1.7; }
+
+.env-grid {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  gap: 10px; margin-top: 28px;
+}
+.env-card {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px; text-align: center;
+}
+.env-card .icon { font-size: 20px; margin-bottom: 6px; }
+.env-card .name { font-size: 11px; font-weight: 700; color: var(--text); }
+.env-card .port {
+  font-size: 10px; font-family: 'JetBrains Mono', monospace;
+  color: var(--blue); margin-top: 2px;
+}
+.env-card .status {
+  font-size: 10px; margin-top: 4px;
+  display: inline-flex; align-items: center; gap: 3px;
+  color: var(--green);
+}
+.env-card .status::before {
+  content: ''; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--green); display: block;
+}
+
+/* ── SECTIONS ── */
+.content { padding: 0; }
+.section {
+  padding: 40px 56px;
+  border-bottom: 1px solid var(--border2);
+}
+
+.section-title-row {
+  display: flex; align-items: flex-start; gap: 14px;
+  margin-bottom: 24px;
+}
+.section-icon {
+  width: 38px; height: 38px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0; border: 1px solid;
+}
+.si-blue   { background: var(--blue-bg);   border-color: var(--blue-bd); }
+.si-green  { background: var(--green-bg);  border-color: var(--green-bd); }
+.si-orange { background: var(--orange-bg); border-color: var(--orange-bd); }
+.si-purple { background: var(--purple-bg); border-color: var(--purple-bd); }
+.si-red    { background: var(--red-bg);    border-color: var(--red-bd); }
+
+.section-title { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
+.section-sub   { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+h3 {
+  font-size: 15px; font-weight: 700;
+  margin: 28px 0 12px; padding-bottom: 6px;
+  border-bottom: 2px solid var(--border2);
+  display: flex; align-items: center; gap: 8px;
+}
+h3 .tag {
+  font-size: 10px; font-weight: 700; padding: 2px 8px;
+  border-radius: 10px; letter-spacing: .5px;
+}
+
+p { font-size: 13.5px; color: #444c56; margin-bottom: 10px; line-height: 1.8; }
+
+/* ── CODE ── */
+.code-wrap {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden;
+  margin: 12px 0;
+}
+.code-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+}
+.code-bar .lang {
+  font-size: 10px; font-weight: 800; letter-spacing: 1px;
+  text-transform: uppercase; font-family: 'JetBrains Mono', monospace;
+}
+.code-bar .lang.ps     { color: #0171b7; }
+.code-bar .lang.bash   { color: #2da44e; }
+.code-bar .lang.python { color: #9a6700; }
+.code-bar .lang.sql    { color: #6639ba; }
+.code-bar .lang.yaml   { color: #d1242f; }
+.code-bar .file { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+.code-bar .copy-btn {
+  font-size: 11px; padding: 2px 10px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--muted); cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+}
+.code-bar .copy-btn:hover { background: var(--surface2); color: var(--text); }
+pre {
+  padding: 16px; overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px; line-height: 1.7; color: var(--text);
+}
+code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; background: var(--surface2);
+  padding: 1px 5px; border-radius: 3px;
+  border: 1px solid var(--border); color: var(--red);
+}
+
+/* Syntax */
+.kw   { color: #cf222e; }
+.fn   { color: #8250df; }
+.str  { color: #0a3069; }
+.num  { color: #0550ae; }
+.cmt  { color: #6e7781; font-style: italic; }
+.cls  { color: #953800; }
+.dec  { color: #0969da; }
+.var  { color: #953800; }
+.op   { color: #cf222e; }
+.sql-kw  { color: #0969da; font-weight: 600; }
+.sql-fn  { color: #8250df; }
+.sql-str { color: #0a3069; }
+.sql-cmt { color: #6e7781; font-style: italic; }
+.sql-num { color: #0550ae; }
+.ps-cmd  { color: #0969da; font-weight: 600; }
+.ps-flag { color: #8250df; }
+.ps-str  { color: #0a3069; }
+.ps-cmt  { color: #6e7781; font-style: italic; }
+.bash-cmd { color: #0969da; font-weight: 600; }
+.bash-flag { color: #8250df; }
+
+/* ── CALLOUT ── */
+.callout {
+  display: flex; gap: 12px;
+  padding: 12px 16px; border-radius: 8px;
+  margin: 12px 0; font-size: 13px; line-height: 1.7;
+  border: 1px solid;
+}
+.callout.info   { background: var(--blue-bg);   border-color: var(--blue-bd); }
+.callout.ok     { background: var(--green-bg);  border-color: var(--green-bd); }
+.callout.warn   { background: var(--orange-bg); border-color: var(--orange-bd); }
+.callout.error  { background: var(--red-bg);    border-color: var(--red-bd); }
+.callout.tip    { background: var(--purple-bg); border-color: var(--purple-bd); }
+.callout-ico    { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.callout-body   { color: var(--text); }
+.callout-body strong { font-weight: 700; }
+.callout-body code  { font-size: 11.5px; }
+
+/* ── STEPS ── */
+.steps { counter-reset: step; }
+.step  { display: flex; gap: 14px; margin-bottom: 20px; }
+.step::before {
+  counter-increment: step;
+  content: counter(step);
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--blue); color: #fff;
+  font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 3px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.step-body { flex: 1; }
+.step-body strong { font-size: 14px; font-weight: 700; display: block; margin-bottom: 4px; }
+.step-body p { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* ── WHERE BOX (컨테이너 위치 표시) ── */
+.where-box {
+  display: flex; align-items: center; gap: 10px;
+  background: #f0f6ff; border: 1px solid var(--blue-bd);
+  border-radius: 8px; padding: 10px 14px;
+  margin: 10px 0; font-size: 12.5px;
+}
+.where-box .label {
+  font-weight: 700; color: var(--blue); white-space: nowrap;
+}
+.where-box .path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--text);
+}
+
+/* ── TABLE ── */
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.tbl th {
+  background: var(--surface); color: var(--muted);
+  font-weight: 700; padding: 9px 14px; text-align: left;
+  font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  border-bottom: 1px solid var(--border);
+}
+.tbl td {
+  padding: 9px 14px; border-bottom: 1px solid var(--border2);
+  color: var(--text); vertical-align: top;
+}
+.tbl tr:last-child td { border-bottom: none; }
+.tbl tr:hover td { background: var(--surface); }
+.mono { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+
+/* ── BADGE ── */
+.bdg {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 700; border: 1px solid;
+}
+.bdg.blue   { background: var(--blue-bg);   color: var(--blue);   border-color: var(--blue-bd); }
+.bdg.green  { background: var(--green-bg);  color: var(--green);  border-color: var(--green-bd); }
+.bdg.orange { background: var(--orange-bg); color: var(--orange); border-color: var(--orange-bd); }
+.bdg.red    { background: var(--red-bg);    color: var(--red);    border-color: var(--red-bd); }
+.bdg.purple { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
+
+/* ── FILE TREE (CSS 기반, 박스문자 없음) ── */
+.tree {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  margin: 12px 0;
+}
+.tr-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 3px 0; line-height: 1.5;
+  position: relative;
+}
+/* indent levels via padding-left */
+.tr-i1 { padding-left: 20px; }
+.tr-i2 { padding-left: 44px; }
+.tr-i3 { padding-left: 68px; }
+
+/* vertical + horizontal connector lines */
+.tr-i1::before, .tr-i2::before, .tr-i3::before {
+  content: '';
+  position: absolute; top: 50%;
+  height: 1px; background: var(--border);
+}
+.tr-i1::before { left: 8px;  width: 10px; }
+.tr-i2::before { left: 32px; width: 10px; }
+.tr-i3::before { left: 56px; width: 10px; }
+
+.tr-dir  { color: #0969da; font-weight: 700; }
+.tr-file { color: var(--text); }
+.tr-desc { color: var(--muted); font-size: 11px; margin-left: 6px; font-style: italic; }
+.tr-badge {
+  font-size: 10px; font-weight: 700;
+  padding: 1px 7px; border-radius: 8px;
+  border: 1px solid; margin-left: 6px;
+  font-family: 'Pretendard', sans-serif;
+}
+
+/* ── DAG FLOW ── */
+.flow {
+  display: flex; align-items: center; gap: 0;
+  margin: 16px 0; flex-wrap: wrap;
+}
+.flow-node {
+  background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: 8px; padding: 8px 14px;
+  font-size: 12px; font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+}
+.flow-node.start { border-color: var(--green-bd); color: var(--green); background: var(--green-bg); }
+.flow-node.task  { border-color: var(--blue-bd);  color: var(--blue);  background: var(--blue-bg); }
+.flow-node.done  { border-color: var(--purple-bd);color: var(--purple);background: var(--purple-bg); }
+.flow-arr { color: var(--border); padding: 0 4px; font-size: 14px; }
+
+/* ── CHART PREVIEW ── */
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.chart-box {
+  border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; background: var(--bg);
+}
+.chart-box-hdr {
+  padding: 12px 14px; border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface);
+}
+.chart-box-hdr h4 { font-size: 12.5px; font-weight: 700; flex: 1; }
+.chart-type { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: var(--surface2); color: var(--muted); text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+.chart-body { padding: 14px; }
+.chart-insight {
+  padding: 10px 14px; border-top: 1px solid var(--border2);
+  background: var(--surface); font-size: 12px; color: var(--muted); line-height: 1.6;
+}
+.chart-insight strong { color: var(--text); }
+
+/* Bar mini chart */
+.mini-bar { display: flex; align-items: flex-end; gap: 5px; height: 100px; }
+.bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.bar-col .b { width: 100%; border-radius: 3px 3px 0 0; min-height: 4px; }
+.bar-col .l { font-size: 9px; color: var(--muted); }
+
+/* ── SUPERSET STEP IMG ── */
+.ui-step {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px;
+  margin: 12px 0; position: relative;
+}
+.ui-step .ui-label {
+  position: absolute; top: -1px; left: 16px;
+  transform: translateY(-50%);
+  background: var(--blue); color: #fff;
+  font-size: 10px; font-weight: 800; padding: 2px 10px; border-radius: 10px;
+  letter-spacing: .5px;
+}
+.ui-step .menu-path {
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+  color: var(--text); margin-bottom: 6px;
+}
+.ui-step .menu-path .arrow { color: var(--muted); margin: 0 4px; }
+.ui-step .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ui-step .field { }
+.ui-step .field .k { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.ui-step .field .v { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--blue); margin-top: 2px; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 960px) {
+  .sidebar { display: none; }
+  .hero, .section { padding: 28px 20px; }
+  .env-grid { grid-template-columns: repeat(3, 1fr); }
+  .chart-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ══════ SIDEBAR ══════ -->
+<nav class="sidebar">
+  <div class="sidebar-top">
+    <h2>MDS 완전 실습 가이드<br>Airflow + dbt + Superset</h2>
+    <p>data_stack 프로젝트 · 이커머스 분석</p>
+    <div class="env-pills">
+      <span class="env-pill on">✓ airflow:8080</span>
+      <span class="env-pill on">✓ superset:8088</span>
+      <span class="env-pill on">✓ pgadmin:5050</span>
+      <span class="env-pill on">✓ postgres:5432</span>
+    </div>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">환경 이해</div>
+    <button class="nav-btn" onclick="go('env')"><span class="ico">🗺️</span>도커 환경 전체 구조</button>
+    <button class="nav-btn" onclick="go('dbt-struct')"><span class="ico">📁</span>dbt 프로젝트 구조</button>
+    <button class="nav-btn" onclick="go('models')"><span class="ico">🔗</span>모델 의존 관계 (DAG)</button>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">dbt 실습</div>
+    <button class="nav-btn" onclick="go('dbt-run')"><span class="ico">▶️</span>dbt run — 모델 실행<span class="num">01</span></button>
+    <button class="nav-btn" onclick="go('dbt-test')"><span class="ico">🧪</span>dbt test — 품질 검사<span class="num">02</span></button>
+    <button class="nav-btn" onclick="go('dbt-docs')"><span class="ico">📖</span>dbt docs 서빙<span class="num">03</span></button>
+    <button class="nav-btn" onclick="go('pgadmin')"><span class="ico">🔍</span>pgAdmin 결과 확인<span class="num">04</span></button>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">Airflow 실습</div>
+    <button class="nav-btn" onclick="go('af-conn')"><span class="ico">🔌</span>Connection 등록<span class="num">05</span></button>
+    <button class="nav-btn" onclick="go('af-dag')"><span class="ico">⚙️</span>dbt 실행 DAG 작성<span class="num">06</span></button>
+    <button class="nav-btn" onclick="go('af-run')"><span class="ico">▶️</span>DAG 실행 & 모니터링<span class="num">07</span></button>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">Superset 실습</div>
+    <button class="nav-btn" onclick="go('ss-conn')"><span class="ico">🔌</span>DB 연결 & Dataset<span class="num">08</span></button>
+    <button class="nav-btn" onclick="go('chart1')"><span class="ico">📊</span>차트① 월별 매출 추이<span class="num">09</span></button>
+    <button class="nav-btn" onclick="go('chart2')"><span class="ico">🥧</span>차트② 카테고리 구성비<span class="num">10</span></button>
+    <button class="nav-btn" onclick="go('chart3')"><span class="ico">📈</span>차트③ 마케팅 ROI<span class="num">11</span></button>
+    <button class="nav-btn" onclick="go('chart4')"><span class="ico">👤</span>차트④ 고객 등급 분포<span class="num">12</span></button>
+    <button class="nav-btn" onclick="go('dashboard')"><span class="ico">🖥️</span>대시보드 구성<span class="num">13</span></button>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">문제 해결</div>
+    <button class="nav-btn" onclick="go('trouble')"><span class="ico">🛠️</span>트러블슈팅 가이드</button>
+  </div>
+</nav>
+
+<!-- ══════ MAIN ══════ -->
+<main class="main">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-breadcrumb">
+    MDS 실습 <span>›</span> Airflow + dbt 1.7.17 + Superset 3.1.0
+  </div>
+  <h1>Modern Data Stack<br><em>완전 실습 가이드</em></h1>
+  <p>실제 설치된 도커 환경을 기반으로, dbt 모델 실행부터 Airflow 자동화, Superset 차트 생성·해석까지 <strong>단계별로 명확하게</strong> 안내합니다.</p>
+
+  <div class="env-grid">
+    <div class="env-card">
+      <div class="icon">🌀</div>
+      <div class="name">Airflow WebUI</div>
+      <div class="port">:8080</div>
+      <div class="status">Running</div>
+    </div>
+    <div class="env-card">
+      <div class="icon">⏰</div>
+      <div class="name">Scheduler</div>
+      <div class="port">내부 전용</div>
+      <div class="status">Running</div>
+    </div>
+    <div class="env-card">
+      <div class="icon">📊</div>
+      <div class="name">Superset</div>
+      <div class="port">:8088</div>
+      <div class="status">Running</div>
+    </div>
+    <div class="env-card">
+      <div class="icon">🗄️</div>
+      <div class="name">PostgreSQL</div>
+      <div class="port">:5432</div>
+      <div class="status">Running</div>
+    </div>
+    <div class="env-card">
+      <div class="icon">🔍</div>
+      <div class="name">pgAdmin</div>
+      <div class="port">:5050</div>
+      <div class="status">Running</div>
+    </div>
+    <div class="env-card">
+      <div class="icon">🌐</div>
+      <div class="name">Portal (nginx)</div>
+      <div class="port">:80</div>
+      <div class="status">Running</div>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+
+<!-- ══ 1. 환경 구조 ══ -->
+<section class="section" id="env">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">🗺️</div>
+    <div>
+      <div class="section-title">도커 환경 전체 구조</div>
+      <div class="section-sub">6개 컨테이너 역할 · 접속 방법 · 데이터 흐름</div>
+    </div>
+  </div>
+
+  <table class="tbl">
+    <thead>
+      <tr><th>컨테이너명</th><th>이미지</th><th>접속 URL</th><th>역할</th><th>로그인</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="mono">mds_airflow_web</td>
+        <td class="mono">airflow-with-dbt:2.9.1</td>
+        <td class="mono" style="color:var(--blue)">localhost:8080</td>
+        <td>Airflow WebUI + <strong>dbt 설치됨</strong></td>
+        <td class="mono">airflow / airflow</td>
+      </tr>
+      <tr>
+        <td class="mono">mds_airflow_scheduler</td>
+        <td class="mono">airflow-with-dbt:2.9.1</td>
+        <td>-</td>
+        <td>DAG 스케줄 실행 담당</td>
+        <td>-</td>
+      </tr>
+      <tr>
+        <td class="mono">mds_superset</td>
+        <td class="mono">apache/superset:3.1.0</td>
+        <td class="mono" style="color:var(--blue)">localhost:8088</td>
+        <td>BI 시각화 도구</td>
+        <td class="mono">admin / admin</td>
+      </tr>
+      <tr>
+        <td class="mono">mds_postgres</td>
+        <td class="mono">postgres:15</td>
+        <td class="mono" style="color:var(--blue)">localhost:5432</td>
+        <td>PostgreSQL DB (raw·staging·marts)</td>
+        <td class="mono">airflow / airflow</td>
+      </tr>
+      <tr>
+        <td class="mono">mds_pgadmin</td>
+        <td class="mono">dpage/pgadmin4:8.5</td>
+        <td class="mono" style="color:var(--blue)">localhost:5050</td>
+        <td>DB GUI 관리 도구</td>
+        <td class="mono">설정값 참고</td>
+      </tr>
+      <tr>
+        <td class="mono">mds_portal</td>
+        <td class="mono">nginx:alpine</td>
+        <td class="mono" style="color:var(--blue)">localhost:80</td>
+        <td>서비스 포털 (링크 모음)</td>
+        <td>-</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout info">
+    <div class="callout-ico">💡</div>
+    <div class="callout-body">
+      <strong>핵심 포인트</strong>: <code>mds_airflow_web</code> 컨테이너는 <code>airflow-with-dbt</code> 이미지로 빌드되어 <strong>dbt 1.7.17이 이미 설치</strong>되어 있습니다. dbt 명령어는 이 컨테이너 안에서 실행합니다.
+    </div>
+  </div>
+
+  <h3>데이터 흐름</h3>
+  <div class="flow">
+    <div class="flow-node start">📥 init-db.sql</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">raw 스키마</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt run (staging)</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt run (marts)</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">Airflow 자동화</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node done">Superset 차트</div>
+  </div>
+</section>
+
+<!-- ══ 2. dbt 프로젝트 구조 ══ -->
+<section class="section" id="dbt-struct">
+  <div class="section-title-row">
+    <div class="section-icon si-orange">📁</div>
+    <div>
+      <div class="section-title">dbt 프로젝트 구조</div>
+      <div class="section-sub">dbt_project.yml · profiles.yml · 모델 파일 전체 설명</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">📂 컨테이너 내 경로</span>
+    <span class="path">mds_airflow_web:/opt/airflow/dbt_project/</span>
+  </div>
+
+  <div class="tree">
+    <div class="tr-row"><span class="tr-dir">&#128193; dbt_project/</span></div>
+    <div class="tr-row tr-i1 tr-mid"><span class="tr-file">&#128196; dbt_project.yml</span><span class="tr-desc">프로젝트 메타 정보 (name: data_stack)</span></div>
+    <div class="tr-row tr-i1 tr-mid"><span class="tr-file">&#128196; profiles.yml</span><span class="tr-desc">DB 연결 정보 (host: mds_postgres, db: airflow)</span></div>
+    <div class="tr-row tr-i1 tr-mid"><span class="tr-dir">&#128193; models/</span></div>
+    <div class="tr-row tr-i2 tr-mid"><span class="tr-file">&#128196; sources.yml</span><span class="tr-desc">raw 스키마 테이블 선언 + 테스트</span></div>
+    <div class="tr-row tr-i2 tr-mid"><span class="tr-dir">&#128193; staging/</span><span class="tr-badge" style="background:#fff8c5;color:#9a6700;border-color:#d4a72c">VIEW · staging 스키마</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; stg_orders.sql</span><span class="tr-desc">주문 정제 + 파생 컬럼 (total_amount, is_revenue)</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; stg_customers.sql</span><span class="tr-desc">고객 정제 + 가입일수, 수도권 여부</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; stg_products.sql</span><span class="tr-desc">상품 정제 + 마진율, 가격대(price_tier)</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; stg_marketing_spend.sql</span><span class="tr-desc">광고비 정제 + CTR, CPC</span></div>
+    <div class="tr-row tr-i3 tr-last"><span class="tr-file">&#128196; schema.yml</span><span class="tr-desc">unique / not_null 테스트 정의</span></div>
+    <div class="tr-row tr-i2 tr-last"><span class="tr-dir">&#128193; marts/</span><span class="tr-badge" style="background:#dafbe1;color:#1a7f37;border-color:#4ac26b">TABLE · marts 스키마</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; dim_customers.sql</span><span class="tr-desc">고객 차원 — RFM 점수 &amp; 등급 (VIP/골드/실버/브론즈/신규)</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; fct_orders.sql</span><span class="tr-desc">주문 팩트 — 고객·상품 모든 차원 결합</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; monthly_sales.sql</span><span class="tr-desc">월별 매출 집계 — MoM 성장률 포함</span></div>
+    <div class="tr-row tr-i3 tr-mid"><span class="tr-file">&#128196; marketing_roi.sql</span><span class="tr-desc">마케팅 ROAS &amp; CAC 집계</span></div>
+    <div class="tr-row tr-i3 tr-last"><span class="tr-file">&#128196; schema.yml</span><span class="tr-desc">accepted_values 테스트 정의</span></div>
+    <div class="tr-row tr-i1 tr-last"><span class="tr-dir">&#128193; macros/</span></div>
+    <div class="tr-row tr-i2 tr-last"><span class="tr-file">&#9889; generate_schema_name.sql</span><span class="tr-badge" style="background:#ffebe9;color:#d1242f;border-color:#ff8182">스키마 오버라이드 — 필수!</span></div>
+  </div>
+
+  <h3>핵심 설정 파일 내용</h3>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang yaml">yaml</span>
+      <span class="file">dbt_project.yml — 전체 프로젝트 설정</span>
+    </div>
+    <pre>name: <span class="str">'data_stack'</span>       <span class="cmt"># 프로젝트명</span>
+version: <span class="str">'1.0.0'</span>
+profile: <span class="str">'data_stack'</span>    <span class="cmt"># profiles.yml 에서 찾을 이름</span>
+
+models:
+  data_stack:
+    staging:
+      +materialized: <span class="str">view</span>     <span class="cmt"># staging 모델 → PostgreSQL VIEW</span>
+      +schema: <span class="str">staging</span>         <span class="cmt"># → staging 스키마에 생성</span>
+    marts:
+      +materialized: <span class="str">table</span>    <span class="cmt"># marts 모델 → PostgreSQL TABLE</span>
+      +schema: <span class="str">marts</span>           <span class="cmt"># → marts 스키마에 생성</span></pre>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang yaml">yaml</span>
+      <span class="file">profiles.yml — DB 연결 정보</span>
+    </div>
+    <pre>data_stack:
+  target: dev
+  outputs:
+    dev:
+      type: <span class="str">postgres</span>
+      host: <span class="str">postgres</span>        <span class="cmt"># Docker 내부: mds_postgres 컨테이너</span>
+      user: <span class="str">airflow</span>
+      password: <span class="str">airflow</span>
+      port: <span class="num">5432</span>
+      dbname: <span class="str">airflow</span>
+      schema: <span class="str">raw</span>           <span class="cmt"># 기본 스키마 (sources 읽는 곳)</span>
+      threads: <span class="num">4</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-ico">⚠️</div>
+    <div class="callout-body">
+      <strong>generate_schema_name 매크로의 역할</strong>: dbt는 기본적으로 <code>raw_staging</code>, <code>raw_marts</code>처럼 target.schema(raw)를 prefix로 붙입니다. 이 매크로가 그것을 방지해서 순수하게 <code>staging</code>, <code>marts</code> 스키마에 생성합니다. <strong>이 파일을 삭제하면 스키마 이름이 달라집니다!</strong>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 3. 모델 의존 관계 ══ -->
+<section class="section" id="models">
+  <div class="section-title-row">
+    <div class="section-icon si-purple">🔗</div>
+    <div>
+      <div class="section-title">모델 의존 관계 (Lineage)</div>
+      <div class="section-sub">어떤 모델이 어떤 모델에 의존하는지 — dbt가 자동으로 순서를 결정</div>
+    </div>
+  </div>
+
+  <table class="tbl">
+    <thead><tr><th>레이어</th><th>모델명</th><th>의존 모델</th><th>생성 위치</th><th>주요 컬럼</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="bdg red">SOURCE</span></td>
+        <td class="mono">raw.orders 등 4개</td>
+        <td>-</td>
+        <td class="mono">raw 스키마</td>
+        <td>원천 데이터 (init-db.sql)</td>
+      </tr>
+      <tr>
+        <td><span class="bdg orange">STAGING</span></td>
+        <td class="mono">stg_orders</td>
+        <td class="mono">source('raw','orders')</td>
+        <td class="mono">staging 스키마 VIEW</td>
+        <td class="mono">total_amount, is_revenue, year_month</td>
+      </tr>
+      <tr>
+        <td><span class="bdg orange">STAGING</span></td>
+        <td class="mono">stg_customers</td>
+        <td class="mono">source('raw','customers')</td>
+        <td class="mono">staging 스키마 VIEW</td>
+        <td class="mono">days_since_signup, is_capital_region</td>
+      </tr>
+      <tr>
+        <td><span class="bdg orange">STAGING</span></td>
+        <td class="mono">stg_products</td>
+        <td class="mono">source('raw','products')</td>
+        <td class="mono">staging 스키마 VIEW</td>
+        <td class="mono">margin_rate, price_tier</td>
+      </tr>
+      <tr>
+        <td><span class="bdg orange">STAGING</span></td>
+        <td class="mono">stg_marketing_spend</td>
+        <td class="mono">source('raw','marketing_spend')</td>
+        <td class="mono">staging 스키마 VIEW</td>
+        <td class="mono">ctr, cpc, year_month</td>
+      </tr>
+      <tr>
+        <td><span class="bdg green">MARTS</span></td>
+        <td class="mono">dim_customers</td>
+        <td class="mono">stg_customers, stg_orders</td>
+        <td class="mono">marts 스키마 TABLE</td>
+        <td class="mono">rfm_r/f/m, customer_grade, lifetime_value</td>
+      </tr>
+      <tr>
+        <td><span class="bdg green">MARTS</span></td>
+        <td class="mono">fct_orders</td>
+        <td class="mono">stg_orders, dim_customers, stg_products</td>
+        <td class="mono">marts 스키마 TABLE</td>
+        <td class="mono">revenue_amount, gross_profit, customer_grade</td>
+      </tr>
+      <tr>
+        <td><span class="bdg green">MARTS</span></td>
+        <td class="mono">monthly_sales</td>
+        <td class="mono">fct_orders</td>
+        <td class="mono">marts 스키마 TABLE</td>
+        <td class="mono">total_revenue, mom_growth_rate, gross_margin_rate</td>
+      </tr>
+      <tr>
+        <td><span class="bdg green">MARTS</span></td>
+        <td class="mono">marketing_roi</td>
+        <td class="mono">stg_marketing_spend, fct_orders, dim_customers</td>
+        <td class="mono">marts 스키마 TABLE</td>
+        <td class="mono">roas, cac, avg_ctr, avg_cpc</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout tip">
+    <div class="callout-ico">🔍</div>
+    <div class="callout-body">
+      <strong>실행 순서 보장</strong>: dbt는 <code>{{ ref('모델명') }}</code>으로 선언된 의존 관계를 분석해서 자동으로 올바른 순서로 실행합니다. <strong>stg_orders → dim_customers → fct_orders → monthly_sales</strong> 순서가 자동 보장됩니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══ 4. dbt run ══ -->
+<section class="section" id="dbt-run">
+  <div class="section-title-row">
+    <div class="section-icon si-green">▶️</div>
+    <div>
+      <div class="section-title">실습 01: dbt run — 모델 실행</div>
+      <div class="section-sub">PowerShell → Docker exec → dbt 명령어</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🖥️ 실행 위치</span>
+    <span class="path">PowerShell (Windows) → docker exec → mds_airflow_web 컨테이너 내부</span>
+  </div>
+
+  <h3><span class="tag" style="background:var(--blue-bg);color:var(--blue)">STEP 1</span> 컨테이너 접속</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang ps">PowerShell</span>
+      <span class="file">Windows 터미널에서 실행</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="ps-cmt"># mds_airflow_web 컨테이너 내부 bash 셸로 진입</span>
+<span class="ps-cmd">docker</span> exec <span class="ps-flag">-it</span> mds_airflow_web bash</pre>
+  </div>
+
+  <div class="callout ok">
+    <div class="callout-ico">✅</div>
+    <div class="callout-body">접속 성공하면 프롬프트가 <code>airflow@xxxxxxxx:/opt/airflow$</code> 형태로 바뀝니다.</div>
+  </div>
+
+  <h3><span class="tag" style="background:var(--blue-bg);color:var(--blue)">STEP 2</span> dbt 프로젝트 폴더로 이동</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH (컨테이너 내부)</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="bash-cmd">cd</span> /opt/airflow/dbt_project
+
+<span class="bash-cmd">ls</span>          <span class="cmt"># 파일 목록 확인</span>
+<span class="cmt"># 출력: dbt_project.yml  logs  macros  models  profiles.yml  target</span></pre>
+  </div>
+
+  <h3><span class="tag" style="background:var(--blue-bg);color:var(--blue)">STEP 3</span> dbt debug — 연결 테스트</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="bash-cmd">dbt</span> debug
+
+<span class="cmt"># 정상 출력 예시:
+# All checks passed!
+# Connection:
+#   host: postgres
+#   port: 5432
+#   database: airflow
+#   schema: raw
+#   user: airflow</span></pre>
+  </div>
+
+  <h3><span class="tag" style="background:var(--blue-bg);color:var(--blue)">STEP 4</span> dbt run — 전체 모델 실행</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt"># 전체 모델 실행 (staging → marts 순서 자동 결정)</span>
+<span class="bash-cmd">dbt</span> run
+
+<span class="cmt"># 성공 출력 예시:
+# Running with dbt=1.7.17
+# Found 8 models, 31 tests, 1 source
+# 
+# Completed successfully
+# Done. PASS=8 WARN=0 ERROR=0 SKIP=0 TOTAL=8</span></pre>
+  </div>
+
+  <div class="callout ok">
+    <div class="callout-ico">✅</div>
+    <div class="callout-body"><strong>PASS=8</strong>이 나오면 모든 모델이 정상 생성된 것입니다. staging 4개(VIEW) + marts 4개(TABLE) = 총 8개.</div>
+  </div>
+
+  <h3>선택적 실행 옵션</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt"># staging 모델만 실행</span>
+<span class="bash-cmd">dbt</span> run <span class="bash-flag">--select</span> staging
+
+<span class="cmt"># marts 모델만 실행</span>
+<span class="bash-cmd">dbt</span> run <span class="bash-flag">--select</span> marts
+
+<span class="cmt"># 특정 모델 하나만 실행</span>
+<span class="bash-cmd">dbt</span> run <span class="bash-flag">--select</span> fct_orders
+
+<span class="cmt"># fct_orders + 그것에 의존하는 모든 하위 모델도 함께</span>
+<span class="bash-cmd">dbt</span> run <span class="bash-flag">--select</span> fct_orders+
+
+<span class="cmt"># dim_customers + 그것의 모든 상위 의존 모델도 함께</span>
+<span class="bash-cmd">dbt</span> run <span class="bash-flag">--select</span> +dim_customers</pre>
+  </div>
+</section>
+
+<!-- ══ 5. dbt test ══ -->
+<section class="section" id="dbt-test">
+  <div class="section-title-row">
+    <div class="section-icon si-green">🧪</div>
+    <div>
+      <div class="section-title">실습 02: dbt test — 데이터 품질 검사</div>
+      <div class="section-sub">31개 테스트 모두 PASS 확인 (실제 로그 기준)</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🖥️ 실행 위치</span>
+    <span class="path">mds_airflow_web 컨테이너 내부 · /opt/airflow/dbt_project 폴더</span>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt"># 전체 테스트 실행</span>
+<span class="bash-cmd">dbt</span> test
+
+<span class="cmt"># 실제 결과 (dbt.log 기준):
+# Finished running 31 tests in 1.09 seconds
+# Done. PASS=31 WARN=0 ERROR=0 SKIP=0 TOTAL=31</span></pre>
+  </div>
+
+  <h3>어떤 테스트가 실행되는가?</h3>
+  <table class="tbl">
+    <thead><tr><th>테스트 종류</th><th>대상 모델</th><th>테스트 내용</th><th>검사 SQL</th></tr></thead>
+    <tbody>
+      <tr><td><span class="bdg blue">unique</span></td><td class="mono">stg_orders.order_id</td><td>주문 ID 중복 없음</td><td>GROUP BY → count > 1 없어야 함</td></tr>
+      <tr><td><span class="bdg blue">not_null</span></td><td class="mono">stg_customers.email</td><td>이메일 누락 없음</td><td>WHERE email IS NULL = 0</td></tr>
+      <tr><td><span class="bdg purple">accepted_values</span></td><td class="mono">stg_orders.status</td><td>completed/cancelled/refunded/pending만 허용</td><td>값 범위 벗어나는 행 없어야 함</td></tr>
+      <tr><td><span class="bdg green">unique</span></td><td class="mono">dim_customers.customer_id</td><td>고객 ID 중복 없음</td><td>GROUP BY → count > 1 없어야 함</td></tr>
+      <tr><td><span class="bdg purple">accepted_values</span></td><td class="mono">dim_customers.customer_grade</td><td>VIP/골드/실버/브론즈/신규만 허용</td><td>값 범위 벗어나는 행 없어야 함</td></tr>
+    </tbody>
+  </table>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <span class="file">특정 모델 테스트만 실행</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt"># staging 모델만 테스트</span>
+<span class="bash-cmd">dbt</span> test <span class="bash-flag">--select</span> staging
+
+<span class="cmt"># dim_customers 테스트만</span>
+<span class="bash-cmd">dbt</span> test <span class="bash-flag">--select</span> dim_customers
+
+<span class="cmt"># run + test 한 번에 (모델 실행 후 즉시 테스트)</span>
+<span class="bash-cmd">dbt</span> build</pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-ico">⚠️</div>
+    <div class="callout-body">
+      <strong>테스트 실패 시</strong>: <code>ERROR</code>가 표시됩니다. <code>dbt test --store-failures</code>를 실행하면 실패한 행들이 별도 테이블에 저장되어 pgAdmin에서 확인할 수 있습니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══ 6. dbt docs ══ -->
+<section class="section" id="dbt-docs">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">📖</div>
+    <div>
+      <div class="section-title">실습 03: dbt docs — 문서 자동 생성</div>
+      <div class="section-sub">모델 계보 그래프(Lineage)와 컬럼 설명 자동 생성</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🖥️ 실행 위치</span>
+    <span class="path">mds_airflow_web 컨테이너 내부</span>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">BASH</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt"># 문서 생성</span>
+<span class="bash-cmd">dbt</span> docs generate
+
+<span class="cmt"># 포트 18080으로 서빙 (8080이 Airflow에 사용 중이므로 다른 포트)</span>
+<span class="bash-cmd">dbt</span> docs serve <span class="bash-flag">--port</span> 18080</pre>
+  </div>
+
+  <div class="callout info">
+    <div class="callout-ico">💡</div>
+    <div class="callout-body">
+      <strong>외부에서 접속하려면</strong>: PowerShell에서 <code>docker exec -it mds_airflow_web dbt docs serve --host 0.0.0.0 --port 18080</code>으로 실행 후 <strong>localhost:18080</strong>으로 브라우저 접속. Lineage 그래프에서 모델 클릭 시 SQL·컬럼 설명이 표시됩니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══ 7. pgAdmin 확인 ══ -->
+<section class="section" id="pgadmin">
+  <div class="section-title-row">
+    <div class="section-icon si-orange">🔍</div>
+    <div>
+      <div class="section-title">실습 04: pgAdmin으로 결과 확인</div>
+      <div class="section-sub">dbt run 후 staging·marts 스키마에 생성된 테이블/뷰 직접 확인</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🌐 접속 URL</span>
+    <span class="path">http://localhost:5050 (브라우저)</span>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-body">
+        <strong>localhost:5050 접속 후 서버 등록</strong>
+        <p>좌측 Servers 우클릭 → Register → Server… 클릭</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>General 탭: Name 입력</strong>
+        <p>Name 필드에 <code>MDS Postgres</code> 입력</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>Connection 탭: 접속 정보 입력</strong>
+        <p>Host: <code>mds_postgres</code> · Port: <code>5432</code> · Database: <code>airflow</code> · Username: <code>airflow</code> · Password: <code>airflow</code></p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>Save 클릭 후 스키마 확인</strong>
+        <p>Databases → airflow → Schemas → <code>staging</code>, <code>marts</code> 확인</p>
+      </div>
+    </div>
+  </div>
+
+  <h3>dbt run 후 확인할 객체 목록</h3>
+  <table class="tbl">
+    <thead><tr><th>스키마</th><th>객체명</th><th>종류</th><th>확인 쿼리</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">staging</td><td class="mono">stg_orders</td><td><span class="bdg blue">VIEW</span></td><td class="mono">SELECT COUNT(*) FROM staging.stg_orders;</td></tr>
+      <tr><td class="mono">staging</td><td class="mono">stg_customers</td><td><span class="bdg blue">VIEW</span></td><td class="mono">SELECT * FROM staging.stg_customers LIMIT 5;</td></tr>
+      <tr><td class="mono">staging</td><td class="mono">stg_products</td><td><span class="bdg blue">VIEW</span></td><td class="mono">SELECT product_name, price_tier FROM staging.stg_products;</td></tr>
+      <tr><td class="mono">staging</td><td class="mono">stg_marketing_spend</td><td><span class="bdg blue">VIEW</span></td><td class="mono">SELECT channel, ctr, cpc FROM staging.stg_marketing_spend;</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">dim_customers</td><td><span class="bdg green">TABLE</span></td><td class="mono">SELECT customer_grade, COUNT(*) FROM marts.dim_customers GROUP BY 1;</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">fct_orders</td><td><span class="bdg green">TABLE</span></td><td class="mono">SELECT SUM(revenue_amount) FROM marts.fct_orders;</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">monthly_sales</td><td><span class="bdg green">TABLE</span></td><td class="mono">SELECT year_month, SUM(total_revenue) FROM marts.monthly_sales GROUP BY 1 ORDER BY 1;</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">marketing_roi</td><td><span class="bdg green">TABLE</span></td><td class="mono">SELECT channel, AVG(roas) FROM marts.marketing_roi GROUP BY 1;</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══ 8. Airflow Connection ══ -->
+<section class="section" id="af-conn">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">🔌</div>
+    <div>
+      <div class="section-title">실습 05: Airflow Connection 등록</div>
+      <div class="section-sub">DAG에서 dbt를 실행하기 위한 PostgreSQL 연결 사전 등록</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">방법 A — CLI (추천)</span>
+    <span class="path">PowerShell → docker exec → airflow connections add</span>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang ps">PowerShell</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="ps-cmt"># 컨테이너 이름을 실제값으로 확인 완료: mds_airflow_web</span>
+<span class="ps-cmd">docker</span> exec mds_airflow_web airflow connections add postgres_mds `
+  <span class="ps-flag">--conn-type</span> <span class="ps-str">postgres</span> `
+  <span class="ps-flag">--conn-host</span> <span class="ps-str">mds_postgres</span> `
+  <span class="ps-flag">--conn-schema</span> <span class="ps-str">airflow</span> `
+  <span class="ps-flag">--conn-login</span> <span class="ps-str">airflow</span> `
+  <span class="ps-flag">--conn-password</span> <span class="ps-str">airflow</span> `
+  <span class="ps-flag">--conn-port</span> <span class="ps-str">5432</span>
+
+<span class="ps-cmt"># 등록 확인</span>
+<span class="ps-cmd">docker</span> exec mds_airflow_web airflow connections get postgres_mds</pre>
+  </div>
+
+  <div class="where-box">
+    <span class="label">방법 B — WebUI</span>
+    <span class="path">http://localhost:8080 → Admin → Connections → + 버튼</span>
+  </div>
+
+  <div class="ui-step">
+    <div class="ui-label">WebUI 입력값</div>
+    <div class="fields">
+      <div class="field"><div class="k">Connection Id</div><div class="v">postgres_mds</div></div>
+      <div class="field"><div class="k">Conn Type</div><div class="v">Postgres</div></div>
+      <div class="field"><div class="k">Host</div><div class="v">mds_postgres</div></div>
+      <div class="field"><div class="k">Schema</div><div class="v">airflow</div></div>
+      <div class="field"><div class="k">Login</div><div class="v">airflow</div></div>
+      <div class="field"><div class="k">Password</div><div class="v">airflow</div></div>
+      <div class="field"><div class="k">Port</div><div class="v">5432</div></div>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-ico">⚠️</div>
+    <div class="callout-body">
+      <strong>Host를 반드시 <code>mds_postgres</code>로!</strong> <code>localhost</code>나 <code>postgres</code>를 쓰면 연결 실패합니다. Docker 내부에서 컨테이너끼리 통신할 때는 <code>docker ps</code>의 NAMES 컬럼 값을 씁니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══ 9. Airflow DAG ══ -->
+<section class="section" id="af-dag">
+  <div class="section-title-row">
+    <div class="section-icon si-green">⚙️</div>
+    <div>
+      <div class="section-title">실습 06: dbt 실행 Airflow DAG 작성</div>
+      <div class="section-sub">BashOperator로 dbt run + test를 자동화</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">📂 파일 저장 위치</span>
+    <span class="path">mds_airflow_web:/opt/airflow/dags/dag_dbt_data_stack.py</span>
+  </div>
+
+  <p>PowerShell에서 파일을 직접 컨테이너에 복사하거나, 컨테이너 내부에서 편집기로 작성합니다.</p>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang ps">PowerShell</span>
+      <span class="file">로컬 파일을 컨테이너로 복사하는 방법</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="ps-cmt"># 1. 로컬에서 파일 작성 후 컨테이너로 복사</span>
+<span class="ps-cmd">docker</span> cp dag_dbt_data_stack.py mds_airflow_web:/opt/airflow/dags/
+
+<span class="ps-cmt"># 또는 컨테이너 안에서 직접 작성</span>
+<span class="ps-cmd">docker</span> exec <span class="ps-flag">-it</span> mds_airflow_web bash
+<span class="ps-cmt"># (컨테이너 진입 후)</span>
+nano /opt/airflow/dags/dag_dbt_data_stack.py</pre>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang python">python</span>
+      <span class="file">dags/dag_dbt_data_stack.py — 전체 코드</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="cmt">"""
+DAG: dbt data_stack 전체 실행
+실행 순서: dbt run (staging) → dbt run (marts) → dbt test
+스케줄: 매일 새벽 02:00
+컨테이너: mds_airflow_web (dbt 1.7.17 설치됨)
+"""</span>
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime, timedelta
+<span class="kw">from</span> airflow <span class="kw">import</span> DAG
+<span class="kw">from</span> airflow.operators.bash <span class="kw">import</span> BashOperator
+
+<span class="cmt"># dbt 프로젝트 경로 (컨테이너 내부 절대경로)</span>
+<span class="var">DBT_DIR</span> = <span class="str">"/opt/airflow/dbt_project"</span>
+
+<span class="var">default_args</span> = {
+    <span class="str">"owner"</span>:           <span class="str">"data_team"</span>,
+    <span class="str">"depends_on_past"</span>:  <span class="kw">False</span>,
+    <span class="str">"retries"</span>:          <span class="num">1</span>,
+    <span class="str">"retry_delay"</span>:      timedelta(minutes=<span class="num">5</span>),
+    <span class="str">"email_on_failure"</span>: <span class="kw">False</span>,
+}
+
+<span class="kw">with</span> DAG(
+    dag_id=<span class="str">"dbt_data_stack_daily"</span>,
+    default_args=<span class="var">default_args</span>,
+    description=<span class="str">"dbt data_stack: staging → marts 매일 갱신"</span>,
+    schedule_interval=<span class="str">"0 2 * * *"</span>,   <span class="cmt"># 매일 새벽 02:00</span>
+    start_date=datetime(<span class="num">2024</span>, <span class="num">1</span>, <span class="num">1</span>),
+    catchup=<span class="kw">False</span>,
+    tags=[<span class="str">"dbt"</span>, <span class="str">"data_stack"</span>, <span class="str">"ecommerce"</span>],
+) <span class="kw">as</span> dag:
+
+    <span class="cmt"># ── Task 1: dbt debug (연결 확인) ──────────────</span>
+    <span class="var">t_debug</span> = BashOperator(
+        task_id=<span class="str">"dbt_debug"</span>,
+        bash_command=<span class="str">f"cd {DBT_DIR} && dbt debug"</span>,
+    )
+
+    <span class="cmt"># ── Task 2: staging 모델 실행 ──────────────────</span>
+    <span class="var">t_staging</span> = BashOperator(
+        task_id=<span class="str">"dbt_run_staging"</span>,
+        bash_command=<span class="str">f"cd {DBT_DIR} && dbt run --select staging"</span>,
+    )
+
+    <span class="cmt"># ── Task 3: marts 모델 실행 ────────────────────</span>
+    <span class="var">t_marts</span> = BashOperator(
+        task_id=<span class="str">"dbt_run_marts"</span>,
+        bash_command=<span class="str">f"cd {DBT_DIR} && dbt run --select marts"</span>,
+    )
+
+    <span class="cmt"># ── Task 4: 데이터 품질 테스트 ─────────────────</span>
+    <span class="var">t_test</span> = BashOperator(
+        task_id=<span class="str">"dbt_test"</span>,
+        bash_command=<span class="str">f"cd {DBT_DIR} && dbt test"</span>,
+    )
+
+    <span class="cmt"># ── Task 5: 완료 알림 ──────────────────────────</span>
+    <span class="var">t_done</span> = BashOperator(
+        task_id=<span class="str">"pipeline_done"</span>,
+        bash_command=<span class="str">"""
+            echo "=================================="
+            echo " dbt 파이프라인 완료: $(date)"
+            echo " staging VIEW 4개 + marts TABLE 4개"
+            echo "=================================="
+        """</span>,
+    )
+
+    <span class="cmt"># ── 실행 순서 (의존성) ─────────────────────────</span>
+    <span class="var">t_debug</span> >> <span class="var">t_staging</span> >> <span class="var">t_marts</span> >> <span class="var">t_test</span> >> <span class="var">t_done</span></pre>
+  </div>
+
+  <h3>DAG 실행 흐름</h3>
+  <div class="flow">
+    <div class="flow-node start">▶ 02:00</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt_debug</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt_run_staging</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt_run_marts</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node task">dbt_test</div>
+    <div class="flow-arr">→</div>
+    <div class="flow-node done">✓ done</div>
+  </div>
+</section>
+
+<!-- ══ 10. Airflow DAG 실행 ══ -->
+<section class="section" id="af-run">
+  <div class="section-title-row">
+    <div class="section-icon si-green">▶️</div>
+    <div>
+      <div class="section-title">실습 07: Airflow DAG 실행 & 모니터링</div>
+      <div class="section-sub">WebUI에서 DAG 활성화 · 수동 실행 · 로그 확인</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🌐 접속 URL</span>
+    <span class="path">http://localhost:8080 (airflow / airflow)</span>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-body">
+        <strong>DAGs 메뉴에서 dbt_data_stack_daily 찾기</strong>
+        <p>DAG 목록이 나타나지 않으면 상단 새로고침 버튼 클릭 또는 1~2분 대기 (Scheduler가 파일을 스캔하는 시간 필요)</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>DAG 토글 켜기 (Paused → Active)</strong>
+        <p>DAG 이름 왼쪽 토글 스위치를 클릭해 파란색으로 변경. <span style="color:var(--red)">회색=비활성</span>, <span style="color:var(--blue)">파란색=활성</span></p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>▶ 버튼으로 수동 즉시 실행</strong>
+        <p>DAG 오른쪽 Actions 컬럼의 <strong>▶ Trigger DAG</strong> 버튼 클릭 → "Trigger?" 팝업에서 Trigger 확인</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>실행 상태 확인</strong>
+        <p>DAG 이름 클릭 → Graph View 또는 Grid View에서 각 Task 상태 확인. 초록색 = 성공, 빨간색 = 실패</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>Task 로그 확인</strong>
+        <p>실패한 Task 클릭 → Log 탭 클릭 → dbt 오류 메시지 확인 가능. <code>dbt test</code> 실패 시 어느 테스트가 실패했는지 상세 로그에 표시</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <div class="callout-ico">💡</div>
+    <div class="callout-body">
+      <strong>DAG 파일이 안 보일 때</strong>: <code>docker exec mds_airflow_web airflow dags list</code>를 PowerShell에서 실행해 DAG가 인식되었는지 확인. 구문 오류가 있으면 목록에 나타나지 않습니다.
+    </div>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang ps">PowerShell</span>
+      <span class="file">CLI로 즉시 실행하는 방법</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="ps-cmt"># DAG 목록 확인</span>
+<span class="ps-cmd">docker</span> exec mds_airflow_web airflow dags list
+
+<span class="ps-cmt"># DAG 즉시 수동 실행 (날짜는 오늘 날짜로)</span>
+<span class="ps-cmd">docker</span> exec mds_airflow_web airflow dags trigger dbt_data_stack_daily
+
+<span class="ps-cmt"># 실행 상태 확인</span>
+<span class="ps-cmd">docker</span> exec mds_airflow_web airflow dags state dbt_data_stack_daily 2026-05-08</pre>
+  </div>
+</section>
+
+<!-- ══ 11. Superset 연결 ══ -->
+<section class="section" id="ss-conn">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">🔌</div>
+    <div>
+      <div class="section-title">실습 08: Superset DB 연결 & Dataset 등록</div>
+      <div class="section-sub">marts 테이블을 Superset 차트의 데이터 소스로 등록</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🌐 접속 URL</span>
+    <span class="path">http://localhost:8088 (admin / admin)</span>
+  </div>
+
+  <h3>Step A — Database 연결 등록</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-body">
+        <strong>Settings (톱니바퀴 아이콘) → Database Connections</strong>
+        <p>우측 상단 Settings 메뉴 → Database Connections 클릭</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>+ DATABASE 버튼 → PostgreSQL 선택</strong>
+        <p>데이터베이스 종류 목록에서 PostgreSQL 클릭</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>SQLALCHEMY URI 입력 후 Test Connection</strong>
+        <p>아래 URI 복사하여 붙여넣기 → Test Connection 버튼으로 연결 확인 → Connect 클릭</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang bash">SQLAlchemy URI</span>
+    </div>
+    <pre>postgresql+psycopg2://airflow:airflow@mds_postgres:5432/airflow</pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-ico">⚠️</div>
+    <div class="callout-body">
+      <strong>Host를 반드시 <code>mds_postgres</code>로!</strong> Superset도 Docker 내부 컨테이너이므로 <code>localhost</code>가 아닌 컨테이너명을 써야 합니다. <code>localhost</code>를 쓰면 Superset 자기 자신을 가리킵니다.
+    </div>
+  </div>
+
+  <h3>Step B — Dataset 등록 (4개)</h3>
+  <p><strong>Datasets → + DATASET 버튼</strong> → DATABASE: airflow 선택 → SCHEMA 선택 → TABLE 선택 → ADD DATASET 클릭</p>
+
+  <table class="tbl">
+    <thead><tr><th>Schema</th><th>Table</th><th>용도</th><th>주요 차트</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">marts</td><td class="mono">monthly_sales</td><td>월별 매출 집계</td><td>차트 ①</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">fct_orders</td><td>주문 팩트 (전체)</td><td>차트 ②③</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">marketing_roi</td><td>마케팅 ROI</td><td>차트 ③</td></tr>
+      <tr><td class="mono">marts</td><td class="mono">dim_customers</td><td>고객 차원 (RFM)</td><td>차트 ④</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Step C — Temporal 컬럼 설정 (시계열 필터 활성화)</h3>
+  <p>Datasets 목록에서 각 테이블의 <strong>연필(수정) 아이콘</strong> → Columns 탭 → 날짜 컬럼 찾아 아래처럼 설정:</p>
+  <table class="tbl">
+    <thead><tr><th>Dataset</th><th>컬럼명</th><th>is_dttm 체크</th><th>이유</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">monthly_sales</td><td class="mono">year_month</td><td>✅ 체크</td><td>월별 시계열 필터 활성화</td></tr>
+      <tr><td class="mono">fct_orders</td><td class="mono">order_date</td><td>✅ 체크</td><td>날짜 드릴다운 가능</td></tr>
+      <tr><td class="mono">marketing_roi</td><td class="mono">year_month</td><td>✅ 체크</td><td>월별 광고비 추이</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══ 12. 차트 01 ══ -->
+<section class="section" id="chart1">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">📊</div>
+    <div>
+      <div class="section-title">실습 09: 차트 ① 월별 매출 추이</div>
+      <div class="section-sub">marts.monthly_sales → Mixed Chart (Bar + Line)</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🌐 Superset 경로</span>
+    <span class="path">Charts → + CHART → monthly_sales Dataset → Mixed Chart 선택</span>
+  </div>
+
+  <h3>사용 SQL (SQL Lab에서 먼저 확인 권장)</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang sql">SQL</span>
+      <span class="file">SQL Lab → airflow DB → 실행 후 Dataset으로 저장 가능</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="sql-kw">SELECT</span>
+    year_month,
+    <span class="sql-fn">SUM</span>(total_revenue)      <span class="sql-kw">AS</span> total_revenue,
+    <span class="sql-fn">SUM</span>(order_count)         <span class="sql-kw">AS</span> order_count,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(avg_order_revenue), <span class="sql-num">0</span>) <span class="sql-kw">AS</span> avg_order_value,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(gross_margin_rate), <span class="sql-num">1</span>) <span class="sql-kw">AS</span> avg_margin_pct,
+    <span class="sql-fn">AVG</span>(mom_growth_rate)     <span class="sql-kw">AS</span> mom_growth_rate
+<span class="sql-kw">FROM</span> marts.monthly_sales
+<span class="sql-kw">GROUP BY</span> year_month
+<span class="sql-kw">ORDER BY</span> year_month;</pre>
+  </div>
+
+  <h3>Superset 차트 설정</h3>
+  <table class="tbl">
+    <thead><tr><th>설정 항목</th><th>입력값</th><th>설명</th></tr></thead>
+    <tbody>
+      <tr><td>Chart Type</td><td><span class="bdg blue">Mixed Chart</span></td><td>Bar + Line 이중축</td></tr>
+      <tr><td>X Axis</td><td class="mono">year_month</td><td>월 레이블 (YYYY-MM)</td></tr>
+      <tr><td>Bar Metrics (Y Axis 1)</td><td class="mono">SUM(total_revenue)</td><td>왼쪽 축 = 매출액</td></tr>
+      <tr><td>Line Metrics (Y Axis 2)</td><td class="mono">SUM(order_count)</td><td>오른쪽 축 = 주문 건수</td></tr>
+      <tr><td>Color Scheme</td><td>Google Category 10c</td><td>가시성 좋은 색상</td></tr>
+      <tr><td>X Axis Label</td><td>월</td><td>라벨 표시</td></tr>
+    </tbody>
+  </table>
+
+  <div class="chart-grid">
+    <div class="chart-box" style="grid-column:span 2">
+      <div class="chart-box-hdr">
+        <h4>📊 2024년 월별 총매출 추이 (미리보기)</h4>
+        <div class="chart-type">Bar + Line</div>
+      </div>
+      <div class="chart-body">
+        <svg viewBox="0 0 680 160" style="width:100%;height:120px" xmlns="http://www.w3.org/2000/svg">
+          <line x1="0" y1="0"   x2="680" y2="0"   stroke="#eaeef2" stroke-width="1"/>
+          <line x1="0" y1="40"  x2="680" y2="40"  stroke="#eaeef2" stroke-width="1"/>
+          <line x1="0" y1="80"  x2="680" y2="80"  stroke="#eaeef2" stroke-width="1"/>
+          <line x1="0" y1="120" x2="680" y2="120" stroke="#eaeef2" stroke-width="1"/>
+          <!-- Bars -->
+          <rect x="5"  y="100" width="40" height="60" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="62" y="94"  width="40" height="66" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="119" y="86" width="40" height="74" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="176" y="91" width="40" height="69" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="233" y="84" width="40" height="76" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="290" y="88" width="40" height="72" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="347" y="92" width="40" height="68" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="404" y="95" width="40" height="65" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="461" y="80" width="40" height="80" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="518" y="87" width="40" height="73" fill="#0969da" opacity=".7" rx="3"/>
+          <rect x="575" y="15" width="40" height="145" fill="#0969da" opacity=".9" rx="3"/>
+          <rect x="632" y="35" width="40" height="125" fill="#0969da" opacity=".8" rx="3"/>
+          <!-- Line -->
+          <polyline points="25,108 82,100 139,92 196,96 253,89 310,92 367,95 424,98 481,85 538,90 595,58 652,72"
+            fill="none" stroke="#d1242f" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="595" cy="58" r="5" fill="#d1242f" stroke="#fff" stroke-width="2"/>
+          <!-- Labels -->
+          <text x="25"  y="148" font-size="9" fill="#636c76" text-anchor="middle">1월</text>
+          <text x="82"  y="148" font-size="9" fill="#636c76" text-anchor="middle">2월</text>
+          <text x="139" y="148" font-size="9" fill="#636c76" text-anchor="middle">3월</text>
+          <text x="196" y="148" font-size="9" fill="#636c76" text-anchor="middle">4월</text>
+          <text x="253" y="148" font-size="9" fill="#636c76" text-anchor="middle">5월</text>
+          <text x="310" y="148" font-size="9" fill="#636c76" text-anchor="middle">6월</text>
+          <text x="367" y="148" font-size="9" fill="#636c76" text-anchor="middle">7월</text>
+          <text x="424" y="148" font-size="9" fill="#636c76" text-anchor="middle">8월</text>
+          <text x="481" y="148" font-size="9" fill="#636c76" text-anchor="middle">9월</text>
+          <text x="538" y="148" font-size="9" fill="#636c76" text-anchor="middle">10월</text>
+          <text x="595" y="148" font-size="9" fill="#0969da" text-anchor="middle" font-weight="bold">11월</text>
+          <text x="652" y="148" font-size="9" fill="#636c76" text-anchor="middle">12월</text>
+          <text x="595" y="10" font-size="9" fill="#d29922" text-anchor="middle" font-weight="bold">📈 블프 PEAK</text>
+          <!-- Legend -->
+          <rect x="500" y="2" width="10" height="10" fill="#0969da" opacity=".7" rx="2"/>
+          <text x="514" y="11" font-size="9" fill="#444c56">총매출</text>
+          <line x1="540" y1="7" x2="555" y2="7" stroke="#d1242f" stroke-width="2"/>
+          <circle cx="547" cy="7" r="3" fill="#d1242f"/>
+          <text x="560" y="11" font-size="9" fill="#444c56">주문건수</text>
+        </svg>
+      </div>
+      <div class="chart-insight">
+        <strong>📌 해석</strong>: 11월 블랙프라이데이에 매출이 연간 최고치를 기록합니다 (할인율 최대 25%). 9월 추석 기획전에서도 spike가 보입니다. <strong>→ 시즌 전 광고비·재고 사전 확보가 핵심 과제입니다.</strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 13. 차트 02 ══ -->
+<section class="section" id="chart2">
+  <div class="section-title-row">
+    <div class="section-icon si-green">🥧</div>
+    <div>
+      <div class="section-title">실습 10: 차트 ② 카테고리별 매출 구성비</div>
+      <div class="section-sub">marts.fct_orders → Pie Chart + Bar Chart</div>
+    </div>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang sql">SQL</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="sql-kw">SELECT</span>
+    category,
+    <span class="sql-fn">COUNT</span>(order_id)                          <span class="sql-kw">AS</span> order_count,
+    <span class="sql-fn">SUM</span>(revenue_amount)                      <span class="sql-kw">AS</span> total_revenue,
+    <span class="sql-fn">SUM</span>(gross_profit)                        <span class="sql-kw">AS</span> total_profit,
+    <span class="sql-fn">ROUND</span>(
+        <span class="sql-fn">SUM</span>(gross_profit)::numeric
+        / <span class="sql-fn">NULLIF</span>(<span class="sql-fn">SUM</span>(revenue_amount), <span class="sql-num">0</span>) * <span class="sql-num">100</span>, <span class="sql-num">1</span>
+    )                                          <span class="sql-kw">AS</span> margin_pct,
+    <span class="sql-fn">ROUND</span>(
+        <span class="sql-fn">SUM</span>(revenue_amount) * <span class="sql-num">100.0</span>
+        / <span class="sql-fn">SUM</span>(<span class="sql-fn">SUM</span>(revenue_amount)) <span class="sql-kw">OVER</span> (), <span class="sql-num">1</span>
+    )                                          <span class="sql-kw">AS</span> revenue_share_pct
+<span class="sql-kw">FROM</span> marts.fct_orders
+<span class="sql-kw">WHERE</span> is_revenue = <span class="kw">true</span>
+<span class="sql-kw">GROUP BY</span> category
+<span class="sql-kw">ORDER BY</span> total_revenue <span class="sql-kw">DESC</span>;</pre>
+  </div>
+
+  <table class="tbl">
+    <thead><tr><th>설정 항목</th><th>값</th></tr></thead>
+    <tbody>
+      <tr><td>Chart Type</td><td><span class="bdg green">Pie Chart</span></td></tr>
+      <tr><td>Metric</td><td class="mono">SUM(revenue_amount)</td></tr>
+      <tr><td>Dimensions</td><td class="mono">category</td></tr>
+      <tr><td>Show Percentage</td><td>✅ ON</td></tr>
+      <tr><td>Donut</td><td>✅ ON (시각적으로 깔끔)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-box-hdr">
+        <h4>카테고리별 매출 비중</h4><div class="chart-type">Pie</div>
+      </div>
+      <div class="chart-body" style="display:flex;align-items:center;gap:20px;justify-content:center;padding:20px">
+        <svg viewBox="0 0 110 110" width="100" height="100">
+          <path d="M55,55 L55,8 A47,47 0 0,1 99,32 Z" fill="#0969da"/>
+          <path d="M55,55 L99,32 A47,47 0 0,1 87,96 Z" fill="#1a7f37"/>
+          <path d="M55,55 L87,96 A47,47 0 0,1 18,90 Z" fill="#9a6700"/>
+          <path d="M55,55 L18,90 A47,47 0 0,1 10,25 Z" fill="#6639ba"/>
+          <path d="M55,55 L10,25 A47,47 0 0,1 55,8  Z" fill="#d1242f"/>
+          <circle cx="55" cy="55" r="25" fill="white"/>
+          <text x="55" y="53" font-size="8" fill="#1f2328" text-anchor="middle">카테고리</text>
+          <text x="55" y="63" font-size="7" fill="#636c76" text-anchor="middle">매출 비중</text>
+        </svg>
+        <div style="font-size:11px;line-height:2">
+          <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#0969da;border-radius:2px"></div>전자제품 38%</div>
+          <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#1a7f37;border-radius:2px"></div>패션 25%</div>
+          <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#9a6700;border-radius:2px"></div>스포츠 16%</div>
+          <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#6639ba;border-radius:2px"></div>건강식품 13%</div>
+          <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;background:#d1242f;border-radius:2px"></div>생활용품 8%</div>
+        </div>
+      </div>
+      <div class="chart-insight"><strong>전자제품 38%</strong>로 1위. 단가가 높아 건수는 적지만 매출 기여가 큽니다.</div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-box-hdr">
+        <h4>카테고리별 마진율</h4><div class="chart-type">Bar</div>
+      </div>
+      <div class="chart-body">
+        <div class="mini-bar" style="height:100px;padding:8px 0 8px">
+          <div class="bar-col"><div class="b" style="height:72%;background:#0969da;opacity:.8"></div><div class="l">전자제품<br>~64%</div></div>
+          <div class="bar-col"><div class="b" style="height:66%;background:#1a7f37;opacity:.8"></div><div class="l">건강식품<br>~61%</div></div>
+          <div class="bar-col"><div class="b" style="height:62%;background:#9a6700;opacity:.8"></div><div class="l">스포츠<br>~58%</div></div>
+          <div class="bar-col"><div class="b" style="height:60%;background:#6639ba;opacity:.8"></div><div class="l">패션<br>~57%</div></div>
+          <div class="bar-col"><div class="b" style="height:57%;background:#d1242f;opacity:.8"></div><div class="l">생활용품<br>~54%</div></div>
+        </div>
+      </div>
+      <div class="chart-insight"><strong>전자제품 마진율 64%</strong>로 최고. 생활용품은 마진율 낮지만 회전율이 빠릅니다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 14. 차트 03 마케팅 ROI ══ -->
+<section class="section" id="chart3">
+  <div class="section-title-row">
+    <div class="section-icon si-orange">📈</div>
+    <div>
+      <div class="section-title">실습 11: 차트 ③ 마케팅 채널별 ROAS·CAC</div>
+      <div class="section-sub">marts.marketing_roi → Bar Chart + Scatter Plot</div>
+    </div>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang sql">SQL</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="sql-kw">SELECT</span>
+    channel,
+    <span class="sql-fn">SUM</span>(total_spend)          <span class="sql-kw">AS</span> total_spend,
+    <span class="sql-fn">SUM</span>(attributed_revenue)   <span class="sql-kw">AS</span> total_revenue,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(roas), <span class="sql-num">2</span>)        <span class="sql-kw">AS</span> avg_roas,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(cac), <span class="sql-num">0</span>)         <span class="sql-kw">AS</span> avg_cac,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(avg_ctr), <span class="sql-num">4</span>)    <span class="sql-kw">AS</span> avg_ctr,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(avg_cpc), <span class="sql-num">0</span>)    <span class="sql-kw">AS</span> avg_cpc,
+    <span class="sql-fn">SUM</span>(new_customers)         <span class="sql-kw">AS</span> total_new_customers
+<span class="sql-kw">FROM</span> marts.marketing_roi
+<span class="sql-kw">GROUP BY</span> channel
+<span class="sql-kw">ORDER BY</span> avg_roas <span class="sql-kw">DESC</span>;</pre>
+  </div>
+
+  <table class="tbl">
+    <thead><tr><th>설정 항목</th><th>값</th></tr></thead>
+    <tbody>
+      <tr><td>Chart Type</td><td><span class="bdg orange">Bar Chart</span></td></tr>
+      <tr><td>X Axis</td><td class="mono">channel</td></tr>
+      <tr><td>Metric</td><td class="mono">AVG(roas)</td></tr>
+      <tr><td>Color By</td><td class="mono">channel (채널별 색상)</td></tr>
+      <tr><td>Reference Line</td><td>Y = 1.0 추가 (손익분기점 표시)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="chart-grid">
+    <div class="chart-box">
+      <div class="chart-box-hdr"><h4>채널별 평균 ROAS</h4><div class="chart-type">Bar</div></div>
+      <div class="chart-body">
+        <div class="mini-bar" style="height:110px;gap:24px;padding:0 16px 8px">
+          <div class="bar-col">
+            <div style="font-size:10px;font-weight:700;color:#0969da;margin-bottom:3px">2.85</div>
+            <div class="b" style="height:85%;background:linear-gradient(to top, #ddf4ff, #0969da)"></div>
+            <div class="l">paid_search</div>
+          </div>
+          <div class="bar-col">
+            <div style="font-size:10px;font-weight:700;color:#1a7f37;margin-bottom:3px">2.41</div>
+            <div class="b" style="height:72%;background:linear-gradient(to top, #dafbe1, #1a7f37)"></div>
+            <div class="l">sns</div>
+          </div>
+          <div class="bar-col">
+            <div style="font-size:10px;font-weight:700;color:#d1242f;margin-bottom:3px">0.92</div>
+            <div class="b" style="height:27%;background:linear-gradient(to top, #ffebe9, #d1242f)"></div>
+            <div class="l">display</div>
+          </div>
+        </div>
+        <div style="border-top:2px dashed #d1242f;margin:4px 8px;position:relative">
+          <span style="font-size:9px;color:#d1242f;position:absolute;right:0;top:-14px">ROAS = 1.0 (손익분기)</span>
+        </div>
+      </div>
+      <div class="chart-insight"><strong>display ROAS 0.92 &lt; 1.0</strong> → 광고비 손실 구간. 예산을 paid_search로 이동 권장.</div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-box-hdr"><h4>채널별 신규 고객 획득 비용 (CAC)</h4><div class="chart-type">Bar</div></div>
+      <div class="chart-body">
+        <div class="mini-bar" style="height:110px;gap:24px;padding:0 16px 8px">
+          <div class="bar-col">
+            <div style="font-size:10px;color:var(--muted);margin-bottom:3px">₩258K</div>
+            <div class="b" style="height:50%;background:#0969da;opacity:.7"></div>
+            <div class="l">paid_search</div>
+          </div>
+          <div class="bar-col">
+            <div style="font-size:10px;color:var(--muted);margin-bottom:3px">₩320K</div>
+            <div class="b" style="height:62%;background:#1a7f37;opacity:.7"></div>
+            <div class="l">sns</div>
+          </div>
+          <div class="bar-col">
+            <div style="font-size:10px;color:var(--muted);margin-bottom:3px">₩580K</div>
+            <div class="b" style="height:100%;background:#d1242f;opacity:.7"></div>
+            <div class="l">display</div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-insight"><strong>display CAC(고객 획득 비용) 최고</strong>. paid_search가 효율적으로 신규 고객을 획득합니다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 15. 차트 04 고객 등급 ══ -->
+<section class="section" id="chart4">
+  <div class="section-title-row">
+    <div class="section-icon si-purple">👤</div>
+    <div>
+      <div class="section-title">실습 12: 차트 ④ 고객 RFM 등급 분포</div>
+      <div class="section-sub">marts.dim_customers → Pie + Table Chart (RFM 세그먼트)</div>
+    </div>
+  </div>
+
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang sql">SQL</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="sql-cmt">-- 고객 등급별 분포 + 평균 LTV</span>
+<span class="sql-kw">SELECT</span>
+    customer_grade,
+    <span class="sql-fn">COUNT</span>(*)                       <span class="sql-kw">AS</span> customer_count,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(lifetime_value), <span class="sql-num">0</span>)   <span class="sql-kw">AS</span> avg_ltv,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(total_orders), <span class="sql-num">1</span>)    <span class="sql-kw">AS</span> avg_orders,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(rfm_total), <span class="sql-num">1</span>)      <span class="sql-kw">AS</span> avg_rfm_score,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(days_since_last_order), <span class="sql-num">0</span>) <span class="sql-kw">AS</span> avg_recency_days
+<span class="sql-kw">FROM</span> marts.dim_customers
+<span class="sql-kw">GROUP BY</span> customer_grade
+<span class="sql-kw">ORDER BY</span> avg_ltv <span class="sql-kw">DESC</span>;
+
+<span class="sql-cmt">-- 획득 채널별 LTV</span>
+<span class="sql-kw">SELECT</span>
+    acquisition_channel,
+    customer_grade,
+    <span class="sql-fn">COUNT</span>(*)                     <span class="sql-kw">AS</span> cnt,
+    <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(lifetime_value), <span class="sql-num">0</span>) <span class="sql-kw">AS</span> avg_ltv
+<span class="sql-kw">FROM</span> marts.dim_customers
+<span class="sql-kw">GROUP BY</span> acquisition_channel, customer_grade
+<span class="sql-kw">ORDER BY</span> avg_ltv <span class="sql-kw">DESC</span>;</pre>
+  </div>
+
+  <table class="tbl">
+    <thead><tr><th>고객 등급</th><th>LTV 기준</th><th>RFM 점수 범위</th><th>권장 액션</th></tr></thead>
+    <tbody>
+      <tr><td><span class="bdg purple">VIP</span></td><td>≥ ₩600,000</td><td>High</td><td>전용 혜택, 1:1 서비스</td></tr>
+      <tr><td><span class="bdg blue">골드</span></td><td>₩300K ~ ₩600K</td><td>Mid-High</td><td>VIP 전환 유도 쿠폰</td></tr>
+      <tr><td><span class="bdg orange">실버</span></td><td>₩100K ~ ₩300K</td><td>Mid</td><td>재구매 리텐션 캠페인</td></tr>
+      <tr><td><span class="bdg green">브론즈</span></td><td>&gt; ₩0</td><td>Low-Mid</td><td>카테고리 확장 추천</td></tr>
+      <tr><td><span class="bdg red">신규</span></td><td>₩0 (미구매)</td><td>0</td><td>첫 구매 할인 쿠폰</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout tip">
+    <div class="callout-ico">🔍</div>
+    <div class="callout-body">
+      <strong>RFM 점수 활용</strong>: <code>dim_customers</code>에 <code>rfm_r</code>, <code>rfm_f</code>, <code>rfm_m</code> (각 1~5점) 컬럼이 있습니다. Superset에서 Scatter Plot으로 X=rfm_f, Y=rfm_m, Size=lifetime_value, Color=customer_grade로 설정하면 고객 세그먼트를 2D로 시각화할 수 있습니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══ 16. 대시보드 ══ -->
+<section class="section" id="dashboard">
+  <div class="section-title-row">
+    <div class="section-icon si-blue">🖥️</div>
+    <div>
+      <div class="section-title">실습 13: Superset 대시보드 구성</div>
+      <div class="section-sub">차트 4개를 하나의 대시보드로 조합 + 글로벌 필터 설정</div>
+    </div>
+  </div>
+
+  <div class="where-box">
+    <span class="label">🌐 Superset 경로</span>
+    <span class="path">Dashboards → + DASHBOARD → 대시보드 이름 입력 → Edit Dashboard</span>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-body">
+        <strong>Dashboards → + DASHBOARD 버튼 클릭</strong>
+        <p>대시보드 이름: <code>이커머스 분석 대시보드</code> 입력 후 저장</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>Edit Dashboard 모드 진입</strong>
+        <p>우측 상단 ✏️ Edit dashboard 버튼 클릭</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>차트 드래그앤드롭으로 배치</strong>
+        <p>오른쪽 패널 Charts에서 만들어둔 차트 4개를 캔버스로 드래그. 레이아웃은 아래 설계 참고</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>필터 추가 (Filters → + Add/Edit Filters)</strong>
+        <p>Time Range, Category, Region 필터를 추가하여 차트 연동 설정</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-body">
+        <strong>Save Dashboard 클릭</strong>
+        <p>우측 상단 Save 버튼으로 저장. Share 버튼으로 URL 공유 가능</p>
+      </div>
+    </div>
+  </div>
+
+  <h3>권장 레이아웃</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;border:1px solid var(--border);border-radius:10px;padding:16px;background:var(--surface)">
+    <div style="grid-column:span 3;background:#ddf4ff;border:1px dashed var(--blue-bd);border-radius:8px;padding:14px;text-align:center;font-size:12px;color:var(--blue)">
+      📊 차트 ① 월별 매출 추이 (전체 너비)
+    </div>
+    <div style="background:#dafbe1;border:1px dashed var(--green-bd);border-radius:8px;padding:12px;text-align:center;font-size:12px;color:var(--green)">
+      🥧 차트 ② 카테고리 구성비
+    </div>
+    <div style="background:#fff8c5;border:1px dashed var(--orange-bd);border-radius:8px;padding:12px;text-align:center;font-size:12px;color:var(--orange)">
+      📈 차트 ③ 마케팅 ROAS
+    </div>
+    <div style="background:#fbefff;border:1px dashed var(--purple-bd);border-radius:8px;padding:12px;text-align:center;font-size:12px;color:var(--purple)">
+      👤 차트 ④ 고객 등급 분포
+    </div>
+  </div>
+
+  <h3>글로벌 필터 설정</h3>
+  <table class="tbl">
+    <thead><tr><th>필터 이름</th><th>컬럼</th><th>대상 Dataset</th><th>효과</th></tr></thead>
+    <tbody>
+      <tr><td>📅 기간 필터</td><td class="mono">order_date / year_month</td><td>monthly_sales, fct_orders, marketing_roi</td><td>전체 날짜 범위 연동</td></tr>
+      <tr><td>🏷️ 카테고리 필터</td><td class="mono">category</td><td>fct_orders, monthly_sales</td><td>선택 카테고리만 표시</td></tr>
+      <tr><td>🗺️ 지역 필터</td><td class="mono">region</td><td>fct_orders, dim_customers</td><td>선택 지역만 표시</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ══ 17. 트러블슈팅 ══ -->
+<section class="section" id="trouble">
+  <div class="section-title-row">
+    <div class="section-icon si-red">🛠️</div>
+    <div>
+      <div class="section-title">트러블슈팅 가이드</div>
+      <div class="section-sub">자주 발생하는 오류와 해결 방법</div>
+    </div>
+  </div>
+
+  <table class="tbl">
+    <thead><tr><th>증상</th><th>원인</th><th>해결책</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>dbt debug 실패<br><code>Connection refused</code></td>
+        <td>host가 <code>postgres</code>인데 실제 컨테이너명은 <code>mds_postgres</code></td>
+        <td><code>profiles.yml</code>의 host를 <code>mds_postgres</code>로 수정</td>
+      </tr>
+      <tr>
+        <td>staging 모델 생성 후<br>스키마가 <code>raw_staging</code></td>
+        <td><code>macros/generate_schema_name.sql</code> 없거나 잘못됨</td>
+        <td>매크로 파일 내용 재확인. custom_schema_name이 있으면 그대로 사용하도록 되어 있어야 함</td>
+      </tr>
+      <tr>
+        <td>Airflow DAG가 목록에<br>안 보임</td>
+        <td>Python 구문 오류 또는 파일 위치 잘못됨</td>
+        <td><code>docker exec mds_airflow_web python /opt/airflow/dags/dag_dbt_data_stack.py</code>로 구문 오류 확인</td>
+      </tr>
+      <tr>
+        <td>dbt run Task 실패<br>Airflow 로그에서</td>
+        <td>dbt_project 경로 잘못됨<br>또는 dbt 미설치</td>
+        <td><code>docker exec mds_airflow_web which dbt</code>로 설치 확인. 경로는 <code>/opt/airflow/dbt_project</code></td>
+      </tr>
+      <tr>
+        <td>Superset Test Connection 실패</td>
+        <td>host를 <code>localhost</code>나 <code>postgres</code>로 입력</td>
+        <td>반드시 <code>mds_postgres</code>로 입력. Docker 네트워크 내 컨테이너명 사용</td>
+      </tr>
+      <tr>
+        <td>Superset 차트에<br>데이터가 없음</td>
+        <td>dbt run을 아직 실행 안 했거나, is_temporal 미설정</td>
+        <td>dbt run → PASS=8 확인. Dataset 수정에서 날짜 컬럼 is_dttm 체크</td>
+      </tr>
+      <tr>
+        <td><code>fct_orders.dim_customers</code><br>참조 오류</td>
+        <td>dim_customers가 먼저 생성되어야 하는데 순서 문제</td>
+        <td><code>dbt run --select +fct_orders</code>로 의존 모델 포함 실행</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>환경 전체 재시작 방법</h3>
+  <div class="code-wrap">
+    <div class="code-bar">
+      <span class="lang ps">PowerShell</span>
+      <button class="copy-btn" onclick="cp(this)">copy</button>
+    </div>
+    <pre><span class="ps-cmt"># 컨테이너 상태 확인</span>
+<span class="ps-cmd">docker</span> ps
+
+<span class="ps-cmt"># 특정 컨테이너만 재시작</span>
+<span class="ps-cmd">docker</span> restart mds_airflow_web
+<span class="ps-cmd">docker</span> restart mds_superset
+
+<span class="ps-cmt"># 전체 스택 재시작 (docker-compose.yml 있는 폴더에서)</span>
+<span class="ps-cmd">docker-compose</span> down
+<span class="ps-cmd">docker-compose</span> up <span class="ps-flag">-d</span>
+
+<span class="ps-cmt"># 컨테이너 로그 확인</span>
+<span class="ps-cmd">docker</span> logs mds_airflow_web <span class="ps-flag">--tail</span> 50
+<span class="ps-cmd">docker</span> logs mds_superset <span class="ps-flag">--tail</span> 50</pre>
+  </div>
+
+  <!-- 최종 요약 -->
+  <div style="margin-top:32px;background:linear-gradient(135deg,#f0f6ff,#f0fff4);border:1px solid var(--border);border-radius:12px;padding:24px">
+    <div style="font-size:14px;font-weight:800;color:var(--text);margin-bottom:14px">✅ 전체 실습 체크리스트</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px">
+      <div>□ docker ps로 6개 컨테이너 Running 확인</div>
+      <div>□ mds_airflow_web 컨테이너 진입</div>
+      <div>□ dbt debug — 연결 성공</div>
+      <div>□ dbt run — PASS=8</div>
+      <div>□ dbt test — PASS=31</div>
+      <div>□ pgAdmin에서 staging/marts 스키마 확인</div>
+      <div>□ Airflow Connection postgres_mds 등록</div>
+      <div>□ DAG 파일 /opt/airflow/dags/ 에 저장</div>
+      <div>□ Airflow DAG 활성화 + 수동 실행 성공</div>
+      <div>□ Superset DB 연결 (mds_postgres)</div>
+      <div>□ Dataset 4개 등록</div>
+      <div>□ 차트 4개 생성</div>
+      <div>□ 대시보드 구성 + 필터 설정</div>
+      <div>□ 차트 해석 작성</div>
+    </div>
+  </div>
+</section>
+
+</div>
+</main>
+</div>
+
+<script>
+function go(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+}
+function cp(btn) {
+  const pre = btn.closest('.code-wrap').querySelector('pre');
+  navigator.clipboard.writeText(pre.textContent).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ copied';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+}
+</script>
+</body>
+</html>
